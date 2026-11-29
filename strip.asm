@@ -141,7 +141,7 @@
 %define SEG_STRIDE          128
 %define SEG_NAME_LEN        16
 %define SEG_OUT_LEN         96
-%define PULL_SECS           5        ; read title + workspaces this often
+%define PULL_SECS           60       ; read title + workspaces this often
 %define ARG_POOL_SIZE       8192
 %define CFG_BUF_SIZE        8192
 %define TZ_BUF_SIZE         8192
@@ -632,8 +632,8 @@ main_loop:
 
     call drain_ready_fds
     call refresh_due_segments
-    ; Timer-driven root-state refresh: poll every PULL_SECS (5 s since
-    ; v0.1.93, once a second before) regardless of subscription state. This is how every other segment works —
+    ; Timer-driven root-state refresh: poll every PULL_SECS (60 s since
+    ; v0.1.96, 5 s since v0.1.93, once a second before) regardless of subscription state. This is how every other segment works —
     ; the old tilebar+wintitle-asmite combo never had stale indicator
     ; bugs because it was pure timer polling. Subscription-based
     ; PropertyNotify dispatch is more efficient on paper but proved
