@@ -658,8 +658,45 @@ main_loop:
     je .ml_no_safety_pull
     call ws_refetch_state
 .ml_no_safety_pull:
+    ; Segments forked in the same tick finish within milliseconds of each
+    ; other. One paint after the last of them is one frame flip in the X
+    ; server instead of one per segment whose text changed.
+    cmp byte [strip_dirty], 0
+    je main_loop
+    call segments_settling
+    test eax, eax
+    jnz main_loop
     call render_strip
     jmp main_loop
+
+; eax = 1 while a segment child forked under 2 s ago still has its pipe
+; open. An older one may hang (a network segment), so it delays nothing.
+segments_settling:
+    call now_seconds
+    mov edx, eax                          ; now, low 32 bits
+    xor ecx, ecx
+.sst_loop:
+    cmp ecx, [segment_count]
+    jge .sst_none
+    mov rax, rcx
+    imul rax, SEG_STRIDE_REAL
+    lea rdi, [segments + rax]
+    cmp dword [rdi + SEG_OFF_PIPE_FD], 0
+    jl .sst_next
+    mov eax, edx
+    sub eax, [rdi + SEG_OFF_NEXT_RUN]
+    add eax, [rdi + SEG_OFF_INTERVAL]     ; seconds since the fork
+    cmp eax, 2
+    jb .sst_wait
+.sst_next:
+    inc ecx
+    jmp .sst_loop
+.sst_wait:
+    mov eax, 1
+    ret
+.sst_none:
+    xor eax, eax
+    ret
 
 ; Build poll_fds[]: slot 0 = x11_fd, then one slot per segment with
 ; an open pipe. Returns rcx = number of fds.
