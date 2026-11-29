@@ -9,8 +9,8 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![Binary](https://img.shields.io/badge/binary-~136KB-orange)
 ![X11](https://img.shields.io/badge/protocol-X11%20wire-ff6600)
-[![Tile energy: A](https://img.shields.io/badge/tile%20energy-A-008700)](https://github.com/isene/grade#grades-measured)
-[![Strip energy: C](https://img.shields.io/badge/strip%20energy-C-afd700)](https://github.com/isene/grade#grades-measured)
+[![Energy class A](https://raw.githubusercontent.com/isene/grade/HEAD/badges/A.svg "tile: energy class A")](https://github.com/isene/grade#grades-measured)
+[![Energy class C](https://raw.githubusercontent.com/isene/grade/HEAD/badges/C.svg "strip: energy class C")](https://github.com/isene/grade#grades-measured)
 
 Tiling window manager written in x86_64 Linux assembly. No libc, no
 toolkit, pure syscalls. Speaks X11 wire protocol directly via Unix
