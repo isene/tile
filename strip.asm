@@ -141,6 +141,7 @@
 %define SEG_STRIDE          128
 %define SEG_NAME_LEN        16
 %define SEG_OUT_LEN         96
+%define PULL_SECS           5        ; read title + workspaces this often
 %define ARG_POOL_SIZE       8192
 %define CFG_BUF_SIZE        8192
 %define TZ_BUF_SIZE         8192
@@ -479,8 +480,8 @@ drf_x11_seen:        resb 1               ; set in drain_ready_fds when an X11
                                           ; catches PropertyNotifies discarded
                                           ; by intervening sync GetProperty calls
 last_pull_sec:       resq 1               ; unix seconds of last forced pull;
-                                          ; safety-net resync runs every 30s
-                                          ; in case root subscription is lost
+                                          ; safety-net resync runs every
+                                          ; PULL_SECS in case an event is lost
 
 ; ══════════════════════════════════════════════════════════════════════
 ; Code
@@ -631,8 +632,8 @@ main_loop:
 
     call drain_ready_fds
     call refresh_due_segments
-    ; Timer-driven root-state refresh: poll once per second regardless
-    ; of subscription state. This is how every other segment works —
+    ; Timer-driven root-state refresh: poll every PULL_SECS (5 s since
+    ; v0.1.93, once a second before) regardless of subscription state. This is how every other segment works —
     ; the old tilebar+wintitle-asmite combo never had stale indicator
     ; bugs because it was pure timer polling. Subscription-based
     ; PropertyNotify dispatch is more efficient on paper but proved
@@ -643,9 +644,10 @@ main_loop:
     ; — drf_x11_seen-gated catch-up handles burst cases — this is the
     ; reliability floor.
     call now_seconds
-    mov rcx, [last_pull_sec]
-    cmp rax, rcx
-    je .ml_no_safety_pull                  ; same second, skip
+    mov rcx, rax
+    sub rcx, [last_pull_sec]
+    cmp rcx, PULL_SECS
+    jb .ml_no_safety_pull                  ; read under PULL_SECS ago
     mov [last_pull_sec], rax
     cmp dword [wt_seg_idx], -1
     je .ml_safety_no_wt
@@ -699,13 +701,24 @@ build_poll_set:
     pop rbx
     ret
 
-; Compute the poll timeout in ms = max(0, min(1000, ms_until_earliest_due)).
+; Compute the poll timeout in ms: until the earliest due segment or the
+; next read of the title and workspaces, whichever comes first.
 compute_timeout_ms:
     push rbx
     push r12
     call now_seconds                      ; rax = unix seconds
     mov rbx, rax
-    mov r12d, 0xFFFFFFFF                  ; sentinel: "no deadline"
+    mov rax, [last_pull_sec]
+    add rax, PULL_SECS
+    sub rax, rbx                          ; secs until the next read
+    jg .cmt_pull_later
+    xor eax, eax                          ; due now
+.cmt_pull_later:
+    cmp rax, PULL_SECS
+    jbe .cmt_pull_ok
+    mov eax, PULL_SECS                    ; the clock went back
+.cmt_pull_ok:
+    mov r12d, eax
     xor ecx, ecx
 .cmt_loop:
     cmp ecx, [segment_count]
@@ -734,21 +747,8 @@ compute_timeout_ms:
     inc ecx
     jmp .cmt_loop
 .cmt_done:
-    cmp r12d, 0xFFFFFFFF
-    jne .cmt_have_any
-    mov eax, 1000                         ; nothing due — poll for 1s
-    jmp .cmt_ret
-.cmt_have_any:
-    cmp r12d, 1
-    jl .cmt_zero
-    mov eax, r12d
+    mov eax, r12d                         ; 0 to PULL_SECS
     imul eax, 1000
-    cmp eax, 1000
-    jle .cmt_ret
-    mov eax, 1000
-    jmp .cmt_ret
-.cmt_zero:
-    xor eax, eax                          ; due now → poll wakes immediately
 .cmt_ret:
     pop r12
     pop rbx
