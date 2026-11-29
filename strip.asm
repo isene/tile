@@ -1123,19 +1123,10 @@ drain_segment_pipe:
     movzx ebx, byte [r12 + SEG_OFF_INC_LEN]
     test ebx, ebx
     jz .dsp_done                          ; empty output — keep stale value
-    ; Copy INC_BUF → OUTPUT.
-    mov [r12 + SEG_OFF_OUT_LEN], bl
-    xor ecx, ecx
-.dsp_commit:
-    cmp ecx, ebx
-    jge .dsp_committed
-    mov al, [r12 + SEG_OFF_INC_BUF + rcx]
-    mov [r12 + SEG_OFF_OUTPUT + rcx], al
-    inc ecx
-    jmp .dsp_commit
-.dsp_committed:
-    or byte [r12 + SEG_OFF_FLAGS], SEG_FLAG_DIRTY
-    mov byte [strip_dirty], 1
+    ; Store INC_BUF as the output; the bar redraws only if it changed.
+    lea rsi, [r12 + SEG_OFF_INC_BUF]
+    mov ecx, ebx
+    call seg_store
 .dsp_done:
     pop r14
     pop r13
