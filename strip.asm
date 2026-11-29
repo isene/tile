@@ -445,6 +445,7 @@ wt_title_len:        resd 1               ; bytes in wt_title_buf
 wt_title_buf:        resb WT_TITLE_MAX
 wt_base_chars:       resd 1               ; @wintitle:N, the least width
 wt_build:            resb 512             ; the title is built here, then cut
+ws_build:            resb 512             ; the workspaces are built here
                                           ; to fit the segment's output
 ws10_app:            resb 17              ; WS-10 active-app class from
                                           ; _TILE_BAR_STATE bytes 22..37 —
@@ -5987,12 +5988,8 @@ wt_publish_segment:
     dec ecx
     jmp .wps_cut
 .wps_fits:
-    mov [r12 + SEG_OFF_OUT_LEN], cl
-    lea rdi, [r12 + SEG_OFF_OUTPUT]
     mov rsi, r13
-    rep movsb
-    or byte [r12 + SEG_OFF_FLAGS], SEG_FLAG_DIRTY
-    mov byte [strip_dirty], 1
+    call seg_store
 .wps_done:
     pop r15
     pop r14
@@ -6308,7 +6305,7 @@ ws_publish_segment:
     je .wps2_done
     imul rax, rax, SEG_STRIDE_REAL
     lea r12, [segments + rax]
-    lea rdi, [r12 + SEG_OFF_OUTPUT]
+    lea rdi, [ws_build]                   ; built here, then stored
     mov r13, rdi                          ; remember output start
     xor r15d, r15d                        ; r15 = previous state (NONE)
 
@@ -6549,13 +6546,36 @@ ws_publish_segment:
     jbe .wps2_len_ok
     mov rax, SEG_OUT_LEN
 .wps2_len_ok:
-    mov [r12 + SEG_OFF_OUT_LEN], al
-    or byte [r12 + SEG_OFF_FLAGS], SEG_FLAG_DIRTY
-    mov byte [strip_dirty], 1
+    mov ecx, eax
+    mov rsi, r13
+    call seg_store
 .wps2_done:
     pop r15
     pop r14
     pop r13
     pop r12
     pop rbx
+    ret
+
+; Store ecx bytes at rsi as the output of segment r12, and mark the bar
+; for a redraw only when they differ from what it holds. strip reads the
+; title and the workspaces every second, and they are mostly the same:
+; a redraw then cost frame a repaint and a screen flip for nothing.
+seg_store:
+    cmp cl, [r12 + SEG_OFF_OUT_LEN]
+    jne .ss_new
+    push rsi
+    push rcx
+    lea rdi, [r12 + SEG_OFF_OUTPUT]
+    repe cmpsb                            ; ecx 0: ZF stays from the cmp
+    pop rcx
+    pop rsi
+    je .ss_same
+.ss_new:
+    mov [r12 + SEG_OFF_OUT_LEN], cl
+    lea rdi, [r12 + SEG_OFF_OUTPUT]
+    rep movsb
+    or byte [r12 + SEG_OFF_FLAGS], SEG_FLAG_DIRTY
+    mov byte [strip_dirty], 1
+.ss_same:
     ret
