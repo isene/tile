@@ -232,6 +232,12 @@ The packages install the strip status bar as `tile-strip`
 (`/usr/bin/strip` belongs to binutils).
 
 
+## Energy
+
+The energy badge at the top works like the label on a fridge.
+[grade](https://github.com/isene/grade#grades-measured) measured tile and its status bar, strip, while nobody used the laptop. tile used under 0.1 mW, which is class A. strip used 6.2 mW with the small programs it runs, which is class C. The biggest part of that is reading the battery every 10 seconds.
+The classes run from A, under 1 mW, to G, over 300 mW.
+
 ## License
 
 [Unlicense](https://unlicense.org/) (public domain)
